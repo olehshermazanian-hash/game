@@ -14,7 +14,6 @@ let gamestatus = "playing";
 const rooms = ["Темна печера", "Логово монстра", "Давня скарбниця"];
 let roomspassed = 0;
 
-// Допоміжна функція для очікування натискання Enter
 async function waitForEnter(message = "\nНатисніть Enter, щоб продовжити...") {
   await rl.question(message);
 }
