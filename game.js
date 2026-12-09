@@ -1,141 +1,237 @@
 const readline = require("node:readline/promises");
 
-const rl = readline.createInterface({
-  input: process.stdin,
-  output: process.stdout,
-});
 
-let playerName = "";
-let playerHealth = 100;
-const playerAttackPower = 15;
-let playerGoldAmount = 0;
-let gamestatus = "playing";
+class Character {
+  #health;
 
-const rooms = ["Темна печера", "Логово монстра", "Давня скарбниця"];
-let roomspassed = 0;
+  constructor(name, health, damage) {
+    if (new.target === Character) {
+      throw new Error("Не можна створити екземпляр базового класу Character напряму.");
+    }
+    this.name = name;
+    this.#health = health;
+    this.damage = damage;
+  }
 
-async function waitForEnter(message = "\nНатисніть Enter, щоб продовжити...") {
-  await rl.question(message);
+  takeDamage(damage) {
+    this.#health = Math.max(0, this.#health - damage);
+  }
+
+  getHealth() {
+    return this.#health;
+  }
+
+  isAlive() {
+    return this.#health > 0;
+  }
+
+  attack(target) {
+    console.log(`${this.name} атакує зброєю!`);
+    if (target) {
+      target.takeDamage(this.damage);
+    }
+  }
+
+  showStats() {
+    console.log(`Ім'я: ${this.name}`);
+    console.log(`Здоров'я: ${this.#health}`);
+    console.log(`Сила атаки: ${this.damage}`);
+  }
 }
 
-function showPlayerStats() {
-  console.log("\n-- Характеристики гравця --");
-  console.log(`Ім'я: ${playerName}`);
-  console.log(`Здоров'я: ${playerHealth}`);
-  console.log(`Сила атаки: ${playerAttackPower}`);
-  console.log(`Золото: ${playerGoldAmount}`);
+
+class Player extends Character {
+  #goldAmount;
+
+  constructor(name, health = 100, damage = 15) {
+    super(name, health, damage);
+    this.#goldAmount = 0;
+    this.inventory = ["Меч", "Щит", "Зілля"];
+  }
+
+  #addshet() {
+    console.log("Одягнув щит");
+  }
+
+  #addZbroya() {
+    console.log("Достав зброю");
+  }
+
+  getGold() {
+    return this.#goldAmount;
+  }
+
+  addGold(amount) {
+    this.#goldAmount += amount;
+  }
+
+
+  attack(target) {
+    this.#addshet();
+    this.#addZbroya();
+    console.log(`${this.name} атакує мечем!`);
+    target.takeDamage(this.damage);
+    console.log(`${this.name} завдав ${this.damage} шкоди монстру! Здоров'я монстра: ${target.getHealth()}`);
+  }
+
+
+  showStats() {
+    console.log("\n-- Характеристики гравця --");
+    super.showStats();
+    console.log(`Золото: ${this.#goldAmount}`);
+  }
 }
 
-async function handleRoomEvent(roomcount) {
-  switch (roomcount) {
-    case 1:
-      console.log("Подія: Гравець знаходить пастку!");
-      playerHealth -= 15;
-      if (playerHealth <= 0) {
-        playerHealth = 0;
-        gamestatus = "gameover";
+
+class Monster extends Character {
+  constructor(name = "Монстр", health = 60, damage = 10) {
+    super(name, health, damage);
+  }
+
+
+  attack(target) {
+    target.takeDamage(this.damage);
+    console.log(`Монстр атакує у відповідь! Ваше здоров'я: ${target.getHealth()}`);
+  }
+
+  showStats() {
+    console.log(`Здоров'я монстра: ${this.getHealth()}`);
+    console.log(`Сила атаки монстра: ${this.damage}`);
+  }
+}
+
+
+class Game {
+  #rl;
+  #player;
+  #rooms;
+  #roomspassed;
+  #gamestatus;
+
+  constructor() {
+    this.#rl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout,
+    });
+    this.#player = null;
+    this.#rooms = ["Темна печера", "Логово монстра", "Давня скарбниця"];
+    this.#roomspassed = 0;
+    this.#gamestatus = "playing";
+  }
+
+  async #waitForEnter(message = "\nНатисніть Enter, щоб продовжити...") {
+    await this.#rl.question(message);
+  }
+
+  async #fightMonster() {
+    const monster = new Monster("Монстр", 60, 10);
+    let round = 1;
+
+    console.log("Битва з монстром починається!");
+    monster.showStats();
+
+    while (this.#player.isAlive() && monster.isAlive()) {
+      await this.#waitForEnter(`\nНатисніть Enter, щоб почати раунд ${round} та атакувати...`);
+
+      console.log(`--- Раунд ${round} ---`);
+
+      this.#player.attack(monster);
+
+      if (monster.isAlive()) {
+        monster.attack(this.#player);
       }
-      console.log(`Ви втратили 15 здоров'я. Поточне здоров'я: ${playerHealth}`);
-      break;
 
-    case 2:
-      console.log("Подія: У кімнаті на вас чекає небезпечний монстр!");
-      await fightMonster();
-      break;
-
-    case 3:
-      console.log("Подія: Гравець знаходить старовинну скарбницю!");
-      playerGoldAmount += 100;
-      console.log(`Ви отримали 100 золота! Загалом золота: ${playerGoldAmount}`);
-      break;
-  }
-}
-
-async function fightMonster() {
-  let monsterHealth = 60;
-  const monsterAttackPower = 10;
-  let round = 1;
-
-  console.log("Битва з монстром починається!");
-  console.log(`Здоров'я монстра: ${monsterHealth}`);
-  console.log(`Сила атаки монстра: ${monsterAttackPower}`);
-
-  while (playerHealth > 0 && monsterHealth > 0) {
-    await waitForEnter(`\nНатисніть Enter, щоб почати раунд ${round} та атакувати...`);
-
-    console.log(`--- Раунд ${round} ---`);
-
-    monsterHealth -= playerAttackPower;
-    if (monsterHealth < 0) {
-      monsterHealth = 0;
+      console.log(
+        `Раунд ${round} завершено. Здоров'я ${this.#player.name}: ${this.#player.getHealth()}, Здоров'я монстра: ${monster.getHealth()}`
+      );
+      round++;
     }
-    console.log(`${playerName} завдав ${playerAttackPower} шкоди монстру! Здоров'я монстра: ${monsterHealth}`);
 
-    if (monsterHealth > 0) {
-      playerHealth -= monsterAttackPower;
-      if (playerHealth < 0) {
-        playerHealth = 0;
+    if (this.#player.isAlive()) {
+      this.#player.addGold(30);
+      console.log("\nВи перемогли монстра та отримали 30 золота!");
+    } else {
+      this.#gamestatus = "gameover";
+      console.log(`\n${this.#player.name} програв битву з монстром...`);
+    }
+  }
+
+  async #handleRoomEvent(roomcount) {
+    switch (roomcount) {
+      case 1:
+        console.log("Подія: Гравець знаходить пастку!");
+        this.#player.takeDamage(15);
+        if (!this.#player.isAlive()) {
+          this.#gamestatus = "gameover";
+        }
+        console.log(`Ви втратили 15 здоров'я. Поточне здоров'я: ${this.#player.getHealth()}`);
+        break;
+
+      case 2:
+        console.log("Подія: У кімнаті на вас чекає небезпечний монстр!");
+        await this.#fightMonster();
+        break;
+
+      case 3:
+        console.log("Подія: Гравець знаходить старовинну скарбницю!");
+        this.#player.addGold(100);
+        console.log(`Ви отримали 100 золота! Загалом золота: ${this.#player.getGold()}`);
+        break;
+    }
+  }
+
+  #checkGameStatus() {
+    console.log("\n=== Результат гри ===");
+    if (this.#player.isAlive() && this.#roomspassed === this.#rooms.length) {
+      console.log("Вітаємо! Ви вижили та пройшли всі кімнати!");
+      this.#gamestatus = "gameover";
+    } else if (!this.#player.isAlive()) {
+      console.log("Ви програли гру. Ваше здоров'я досягло нуля.");
+      this.#gamestatus = "gameover";
+    } else {
+      console.log("Гру завершено достроково...");
+    }
+    console.log("Зібрано золота: " + this.#player.getGold());
+  }
+
+  async start() {
+    try {
+      const name = await this.#rl.question("Введіть ім'я героя: ");
+      const playerName = name.trim() || "Герой";
+
+      this.#player = new Player(playerName, 100, 15);
+
+      console.log(`\nВітаємо, ${this.#player.name}!`);
+      console.log("Ваша пригода починається!");
+
+      this.#player.showStats();
+
+      for (let i = 0; i < this.#rooms.length; i++) {
+        if (this.#gamestatus === "gameover" || !this.#player.isAlive()) {
+          console.log("Гра завершена.");
+          break;
+        }
+
+        const roomcount = i + 1;
+        await this.#waitForEnter(`\nНатисніть Enter, щоб увійти в кімнату ${roomcount} (${this.#rooms[i]})...`);
+
+        console.log(`\n>>> Ви входите в кімнату ${roomcount}: ${this.#rooms[i]} <<<`);
+
+        await this.#handleRoomEvent(roomcount);
+
+        if (this.#player.isAlive()) {
+          this.#roomspassed++;
+          this.#player.showStats();
+        }
       }
-      console.log(`Монстр атакує у відповідь! Ваше здоров'я: ${playerHealth}`);
+
+      await this.#waitForEnter("\nНатисніть Enter, щоб підбити підсумки гри...");
+      this.#checkGameStatus();
+    } finally {
+      this.#rl.close();
     }
-
-    console.log(`Раунд ${round} завершено. Здоров'я ${playerName}: ${playerHealth}, Здоров'я монстра: ${monsterHealth}`);
-    round++;
-  }
-
-  if (playerHealth > 0) {
-    playerGoldAmount += 30;
-    console.log("\nВи перемогли монстра та отримали 30 золота!");
-  } else {
-    gamestatus = "gameover";
-    console.log(`\n${playerName} програв битву з монстром...`);
   }
 }
 
-function checkGameStatus() {
-  console.log("\n=== Результат гри ===");
-  if (playerHealth > 0 && roomspassed === rooms.length) {
-    console.log("Вітаємо! Ви вижили та пройшли всі кімнати!");
-    gamestatus = "gameover";
-  } else if (playerHealth <= 0) {
-    console.log("Ви програли гру. Ваше здоров'я досягло нуля.");
-    gamestatus = "gameover";
-  } else {
-    console.log("Гру завершено достроково...");
-  }
-  console.log("Зібрано золота: " + playerGoldAmount);
-}
-
-async function main() {
-  const name = await rl.question("Введіть ім'я героя: ");
-  playerName = name.trim() || "Герой";
-
-  console.log(`\nВітаємо, ${playerName}!`);
-  console.log("Ваша пригода починається!");
-
-  showPlayerStats();
-
-  for (let i = 0; i < rooms.length; i++) {
-    if (gamestatus === "gameover" || playerHealth <= 0) {
-      console.log("Гра завершена.");
-      break;
-    }
-
-    const roomcount = i + 1;
-    await waitForEnter(`\nНатисніть Enter, щоб увійти в кімнату ${roomcount} (${rooms[i]})...`);
-
-    console.log(`\n>>> Ви входите в кімнату ${roomcount}: ${rooms[i]} <<<`);
-
-    await handleRoomEvent(roomcount);
-
-    if (playerHealth > 0) {
-      roomspassed++;
-      showPlayerStats();
-    }
-  }
-
-  await waitForEnter("\nНатисніть Enter, щоб підбити підсумки гри...");
-  checkGameStatus();
-}
-
-main().finally(() => rl.close());
+const game = new Game();
+game.start();
